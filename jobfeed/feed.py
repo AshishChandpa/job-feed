@@ -59,3 +59,16 @@ def _normalized(jobs):
 def fresher_feed(jobs):
     # Normalize first so city spellings compare equal, then filter, then dedupe.
     return dedupe([j for j in _normalized(jobs) if is_fresher(j)])
+
+def search(jobs, city=None, role_contains=None, fresher_only=True):
+    """Filter posts by city (any case or alias, e.g. "bangalore") and by a case-insensitive
+    substring of the title. Returns cleaned, de-duplicated posts, newest first."""
+    pool = fresher_feed(jobs) if fresher_only else dedupe(_normalized(jobs))
+    if city and city.strip():
+        want = normalize_city(city)
+        pool = [j for j in pool if j["city"] == want]
+    if role_contains and role_contains.strip():
+        q = _clean(role_contains)
+        pool = [j for j in pool if q in _clean(j["title"])]
+    # posted_on is ISO YYYY-MM-DD, so string order is date order; id breaks ties stably.
+    return sorted(pool, key=lambda j: (j.get("posted_on", ""), j.get("id", "")), reverse=True)
